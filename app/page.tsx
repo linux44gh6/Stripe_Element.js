@@ -1,4 +1,4 @@
-'use client';
+"use client";
 import { useState } from "react";
 import { loadStripe } from "@stripe/stripe-js";
 import {
@@ -7,54 +7,80 @@ import {
   useStripe,
   useElements,
 } from "@stripe/react-stripe-js";
+import ChatPage from "./chat";
 
-const stripePromise = loadStripe("pk_test_51RpBlQCiM0crZsfwf1V3mo7g2bmeOeUIQADFvWRXiJbY7DZJxaa6Dnxfn8Juale8kHhdQvfVTuPjoP7bhYkATx0l00SMezmRlS");
+const stripePromise = loadStripe(
+  "pk_live_51RtTHyJqkWSg0aUWXeaGayWVuHZ1xFDvu0bhAqCbOpuhY7mTbFDTdMSgzYf6MnLcAWgxnzkwSBFEqMX3vR0uXUp800dXxPBGoK"
+);
 
 function CheckoutForm() {
   const stripe = useStripe();
   const elements = useElements();
 
   const [email, setEmail] = useState("");
-  const [plan, setPlan] = useState("basic");
-  const [billingInterval, setBillingInterval] = useState("month");
+  const [plan, setPlan] = useState("HOT_MESS");
+  const [billingInterval, setBillingInterval] = useState("MONTHLY");
   const [loading, setLoading] = useState(false);
-
-  const userId = "de214705-bbc6-44e1-9016-45d38f81fbfc";
+  const [message, setMessage] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!stripe || !elements) return;
 
     setLoading(true);
+    setMessage("");
 
+    // ✅ 1. Get card details
     const cardElement = elements.getElement(CardElement);
-    const { error, paymentMethod } = await stripe.createPaymentMethod({
-      type: "card",
-      card: cardElement!,
-      billing_details: { email },
-    });
 
-    if (error) {
-      console.error(error.message);
+    if (!cardElement) {
+      setMessage("Card element not found");
       setLoading(false);
       return;
     }
 
-    const payload = {
-      planInfo: { plan:"HOT_MESS", billingInterval:"MONTHLY" },
-      customerEmail: email,
-      paymentMethodId: paymentMethod.id,
-      userId:"cmei5814h0002w2s07mjxuo5m",
-    };
-
-    const res = await fetch("http://localhost:5000/api/stripe/create-subscription", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+    // ✅ 2. Create PaymentMethod
+    const { error, paymentMethod } = await stripe.createPaymentMethod({
+      type: "card",
+      card: cardElement,
+      billing_details: { email },
     });
 
-    const data = await res.json();
-    console.log("Server response:", data);
+    if (error) {
+      setMessage(error.message || "Payment method creation failed");
+      setLoading(false);
+      return;
+    }
+    console.log(paymentMethod)
+    console.log("✅ PaymentMethod created:", paymentMethod.id);
+
+    // ✅ 3. Send to backend
+    const payload = {
+      planInfo: { plan, billingInterval,subscriptionId:"cmewfhlds0000w21cgvcyn3zm" },
+      customerEmail: email,
+      paymentMethodId: paymentMethod.id,
+      userId: "cmetsu9gl0000w2uc0lohvfjn", // example user id
+    };
+
+    try {
+      const res = await fetch("http://localhost:5000/api/stripe/create-subscription", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      console.log("Server response:", data);
+
+      if (res.ok) {
+        setMessage("✅ Subscription created successfully!");
+      } else {
+        setMessage(data.error || "Failed to create subscription");
+      }
+    } catch (err) {
+      setMessage("Network error: " + (err as Error).message);
+    }
+
     setLoading(false);
   };
 
@@ -83,8 +109,8 @@ function CheckoutForm() {
         onChange={(e) => setPlan(e.target.value)}
         className="w-full border border-gray-300 p-3 rounded-lg focus:ring-2 focus:ring-blue-400 focus:outline-none transition"
       >
-        <option value="basic">Basic</option>
-        <option value="pro">Pro</option>
+        <option value="HOT_MESS">Hot Mess</option>
+        <option value="PRO">Pro</option>
       </select>
 
       {/* Billing Interval */}
@@ -93,8 +119,8 @@ function CheckoutForm() {
         onChange={(e) => setBillingInterval(e.target.value)}
         className="w-full border border-gray-300 p-3 rounded-lg focus:ring-2 focus:ring-blue-400 focus:outline-none transition"
       >
-        <option value="month">Monthly</option>
-        <option value="year">Yearly</option>
+        <option value="MONTHLY">Monthly</option>
+        <option value="YEARLY">Yearly</option>
       </select>
 
       {/* Stripe Card Input */}
@@ -110,6 +136,10 @@ function CheckoutForm() {
       >
         {loading ? "Processing..." : "Subscribe"}
       </button>
+
+      {message && (
+        <p className="text-center text-sm text-gray-700 mt-2">{message}</p>
+      )}
     </form>
   );
 }
@@ -120,6 +150,7 @@ export default function PaymentPage() {
       <Elements stripe={stripePromise}>
         <CheckoutForm />
       </Elements>
+      <ChatPage></ChatPage>
     </div>
   );
 }
