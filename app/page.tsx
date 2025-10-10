@@ -147,9 +147,9 @@ function CheckoutForm() {
 export default function PaymentPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-100 p-4">
-      <Elements stripe={stripePromise}>
+      {/* <Elements stripe={stripePromise}>
         <CheckoutForm />
-      </Elements>
+      </Elements> */}
       <ChatPage></ChatPage>
     </div>
   );
